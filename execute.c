@@ -1,5 +1,5 @@
+
 #include "main.h"
-#include <stddef.h>
 #include <sys/wait.h>
 #include <string.h>
 #include <stdlib.h>
@@ -7,58 +7,72 @@
 #include <unistd.h>
 #include <stdio.h>
 
-/* Handles program execution
+/**
+ * execute_command - Executes an external command
+ * @argv: Command and its arguments
+ * @prog_name: Name of the shell program
+ * @envp: Environment variables
+ *
+ * Return: Exit status of the executed command
+ */
+int execute_command(char *argv[], char *prog_name, char **envp)
+{
+    char *command_path;
+    pid_t pid;
+    int status;
 
-**/
+    if (argv == NULL || argv[0] == NULL)
+        return (0);
 
-int execute_command(char *argv[], char *prog_name, char **envp){
-	char *command_path;
-	pid_t pid;
-	/*	int arg;	*/
-	int status;
-	/* char *token;	
-	int i = 0; 
+    /* Locate the executable before creating a child process. */
+    command_path = find_path(argv[0]);
 
-			tokenization to get the command arguements
-	token = strtok(command, " ");
-	while(token != NULL && i < 64){		Controls buffer overflow	
-		argv[i] = token;
-		i++;
-		token = strtok(NULL, " ");	 Null because we have to continue splliting from where we stopped	
-	}
-	argv[i] = NULL; The execve has to know where the arguments end
+    if (command_path == NULL)
+    {
+        fprintf(stderr, "%s: %s: not found\n", prog_name, argv[0]);
+        return (127);
+    }
 
+    /* Create a child process to execute the external program. */
+    pid = fork();
 
-	argc = parse_command(command, argv);
-	(void) argc;	No current need for it but every tokenizer or parse should alwasy know what is has stored	
+    if (pid == -1)
+    {
+        perror(prog_name);
+        free(command_path);
+        return (1);
+    }
 
+    if (pid == 0)
+    {
+        /* Replace the child process with the requested program. */
+        execve(command_path, argv, envp);
 
-			Before execution, check if command exist and is executable	*/
-	
-	command_path = find_path(argv[0]);
-	if(command_path == NULL){
-		return(127);
-	}
-			
-			/* Begin a fork process, two identical processes; parent and child, containing the exact same amount of code blocks from here onwards	*/
-	pid = fork();
-	if(pid == -1){
-		perror(prog_name);
-		return(1);	/* return so that the pid value donot spiral into the else of the second if statement even though they have no connection	*/
-	}
-	
-	if(pid == 0){
-		if(execve(command_path, argv, envp) == -1){
-			fprintf(stderr, "%s: %s\n", prog_name, strerror(errno));
-			exit(127);
-		}
-	}
-	
-	waitpid(pid, &status, 0);
-	
-	if(WIFEXITED(status)){
-		return(WEXITSTATUS(status));
-	}
+        /* Reaching this point means execve() failed. */
+        fprintf(stderr, "%s: %s\n", prog_name, strerror(errno));
+        free(command_path);
+        _exit(127);
+    }
 
-	return(1);
+    /* The parent waits until the child process finishes. */
+    while (waitpid(pid, &status, 0) == -1)
+    {
+        if (errno != EINTR)
+        {
+            perror(prog_name);
+            free(command_path);
+            return (1);
+        }
+    }
+
+    /* The parent no longer needs the allocated executable path. */
+    free(command_path);
+
+    if (WIFEXITED(status))
+        return (WEXITSTATUS(status));
+
+    if (WIFSIGNALED(status))
+        return (128 + WTERMSIG(status));
+
+    return (1);
 }

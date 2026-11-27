@@ -1,106 +1,174 @@
+
 #include "main.h"
 #include <stdlib.h>
 #include <unistd.h>
-#include <fcntl.h>
-#include <stddef.h>
 #include <string.h>
 #include <stdio.h>
 
-/* Handles in-built functions	
+/**
+ * print_env - Prints the current environment variables
+ * @envp: Array of environment variables
+ */
+void print_env(char **envp)
+{
+    int j;
 
-**/
-					/* Prints the external environment	*/
-void print_env(char **envp){
-	int j = 0;
-	while(envp[j]){
-		printf("%s\n", envp[j]);
-		j++;
-	}
+    if (envp == NULL)
+        return;
+
+    j = 0;
+
+    while (envp[j] != NULL)
+    {
+        printf("%s\n", envp[j]);
+        j++;
+    }
 }
 
-					/*handles exit	*/
-void handle_exit(char *argv[]){
-	int status;
-			/*handles just exit alone	*/
-	if(argv[1] == NULL){
-		exit(0);
-	}
+/**
+ * handle_exit - Exits the shell
+ * @argv: Command arguments
+ */
+void handle_exit(char *argv[])
+{
+    int status;
 
-	status = atoi(argv[1]);
-	exit(status);
+    if (argv[1] == NULL)
+        exit(0);
+
+    status = atoi(argv[1]);
+    exit(status);
 }
 
-					/*Handles the setting and deletion of environmental variables */
-void handle_setenv(char *argv[], char *prog_name){
-	if(argv[1] == NULL || argv[2] == NULL){
-		fprintf(stderr, "%s: Usage: Set env variable name\n", prog_name);
-		return;
-	}
-	else{
-		if(setenv(argv[1], argv[2], 1) == -1){
-			perror(prog_name);
-			return;
-		}
-	}
+/**
+ * handle_setenv - Creates or updates an environment variable
+ * @argv: Command arguments
+ * @prog_name: Name of the shell program
+ *
+ * Return: 0 on success, 1 on failure
+ */
+int handle_setenv(char *argv[], char *prog_name)
+{
+    if (argv[1] == NULL || argv[2] == NULL)
+    {
+        fprintf(stderr, "%s: Usage: setenv VARIABLE VALUE\n", prog_name);
+        return (1);
+    }
+
+    if (setenv(argv[1], argv[2], 1) == -1)
+    {
+        perror(prog_name);
+        return (1);
+    }
+
+    return (0);
 }
 
-void handle_unsetenv(char *argv[], char *prog_name){
-	if(argv[1] == NULL){
-		fprintf(stderr, "%s: Usage: Set env variable value\n", prog_name);
-		return;
-	}
-	else{
-		if(unsetenv(argv[1]) == -1){
-			perror(prog_name);
-			return;
-		}
-	}
+/**
+ * handle_unsetenv - Removes an environment variable
+ * @argv: Command arguments
+ * @prog_name: Name of the shell program
+ *
+ * Return: 0 on success, 1 on failure
+ */
+int handle_unsetenv(char *argv[], char *prog_name)
+{
+    if (argv[1] == NULL)
+    {
+        fprintf(stderr, "%s: Usage: unsetenv VARIABLE\n", prog_name);
+        return (1);
+    }
+
+    if (unsetenv(argv[1]) == -1)
+    {
+        perror(prog_name);
+        return (1);
+    }
+
+    return (0);
 }
 
-						/*             Manages directory	*/
-void handle_cd(char *argv[], char *prog_name){
-	char *directory;
-	char *cwd;
-	char buffer[1024];
+/**
+ * handle_cd - Changes the current working directory
+ * @argv: Command arguments
+ * @prog_name: Name of the shell program
+ *
+ * Return: 0 on success, 1 on failure
+ */
+int handle_cd(char *argv[], char *prog_name)
+{
+    char *directory;
+    char *cwd;
+    int print_directory;
+    char buffer[1024];
 
-				/*Gets the current working directory from the OS	*/
-	cwd = getcwd(buffer, sizeof(buffer));
-	if(cwd == NULL){
-		perror(prog_name);
-		return;
-	}
+    print_directory = 0;
 
-	
-				/* Checks for user input	*/
-	if(argv[1] == NULL){
-		directory = getenv("HOME");
-		if(directory == NULL){
-			fprintf(stderr, "%s: HOME is not set\n", prog_name);
-			return;
-		}
-	}
-	else if(strcmp(argv[1], "-") == 0){
-		directory = getenv("OLDPWD");
-		if(directory == NULL){
-			fprintf(stderr, "%s: cd: %s: No such file or directory\n", prog_name, directory);
-			return;
-		}
-	}
-	else{
-		directory = argv[1];
-	}
-					/* Go to destination directory	*/
-	if(chdir(directory) == -1){
-		fprintf(stderr, "%s: cd: No such file or directory %s\n", prog_name, directory);
-		return;
-	}
-	
-	setenv("OLDPWD", cwd, 1);
-	cwd = getcwd(buffer, sizeof(buffer));
-	if(cwd == NULL){
-		perror(prog_name);
-		return;
-	}
-	setenv("PWD", cwd, 1);
+    /* Save the current directory before changing it. */
+    cwd = getcwd(buffer, sizeof(buffer));
+    if (cwd == NULL)
+    {
+        perror(prog_name);
+        return (1);
+    }
+
+    if (argv[1] == NULL)
+    {
+        directory = getenv("HOME");
+
+        if (directory == NULL)
+        {
+            fprintf(stderr, "%s: HOME is not set\n", prog_name);
+            return (1);
+        }
+    }
+    else if (strcmp(argv[1], "-") == 0)
+    {
+        directory = getenv("OLDPWD");
+
+        if (directory == NULL)
+        {
+            fprintf(stderr, "%s: OLDPWD is not set\n", prog_name);
+            return (1);
+        }
+
+        print_directory = 1;
+    }
+    else
+    {
+        directory = argv[1];
+    }
+
+    /* Change directory before updating the environment. */
+    if (chdir(directory) == -1)
+    {
+        fprintf(stderr, "%s: cd: %s: ", prog_name, directory);
+        perror("");
+        return (1);
+    }
+
+    if (setenv("OLDPWD", cwd, 1) == -1)
+    {
+        perror(prog_name);
+        return (1);
+    }
+
+    cwd = getcwd(buffer, sizeof(buffer));
+    if (cwd == NULL)
+    {
+        perror(prog_name);
+        return (1);
+    }
+
+    if (setenv("PWD", cwd, 1) == -1)
+    {
+        perror(prog_name);
+        return (1);
+    }
+
+    /* POSIX cd - displays the directory we switched to. */
+    if (print_directory)
+        printf("%s\n", cwd);
+
+    return (0);
 }
-

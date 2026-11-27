@@ -1,71 +1,87 @@
+#include <stddef.h>
 #include "main.h"
-#include <stdio.h>
-#include <stdlib.h>
-/* This handles my parsing and tokenizations rather than using strtok from 
-string.h header file
-**/
 
-			/* Handles the commands parsing	*/
-int parse_command(char *command, char *argv[]){
-	int i = 0;
-	int argc = 0;
+/**
+ * parse_command - Splits a command into arguments
+ * @command: Command string to split
+ * @argv: Array that stores pointers to the arguments
+ *
+ * Return: Number of arguments stored
+ */
+int parse_command(char *command, char *argv[])
+{
+    int i;
+    int argc;
 
-	while(command[i] != '\0'){
-				/* Finds where arguements begins	*/
-		while(command[i] == ' '){
-			i++;
-		}
+    i = 0;
+    argc = 0;
 
-				/* If we have reached the end of the string, leave the loop	*/
+    while (command[i] != '\0')
+    {
+        /* Skip spaces and tabs before each argument. */
+        while (command[i] == ' ' || command[i] == '\t')
+            i++;
 
-		if(command[i] == '\0'){
-			break;
-		}
+        if (command[i] == '\0')
+            break;
 
-		argv[argc] = &command[i];
-				
-				/* Finds the end of the string	*/
-		while(command[i] != ' ' && command[i] != '\0'){
-			i++;
-		}
-		
-				/* Replaces the space with null terminator marking end of one argument */
-		if(command[i] == ' '){
-			command[i] = '\0';
-			i++;
-		}
-				/* get the arguments into the array	*/
-		argc++;
+        /* Store the beginning of the next argument. */
+        if (argc >= 63)
+            break;
 
-	}
-				/* Finally end array with null to mark the end of arguments	*/
-	argv[argc] = NULL;
-	return(argc);
+        argv[argc] = &command[i];
+
+        /* Find the end of this argument. */
+        while (command[i] != '\0' &&
+               command[i] != ' ' && command[i] != '\t')
+            i++;
+
+        /* Terminate the argument so it becomes a separate string. */
+        if (command[i] != '\0')
+        {
+            command[i] = '\0';
+            i++;
+        }
+
+        argc++;
+    }
+
+    /* execve() requires the argument array to end with NULL. */
+    argv[argc] = NULL;
+
+    return (argc);
 }
 
-char *next_directory(char **path){
-	char *start;
-	char *current;
-				/* Dereference path to get the address of the path because we want to change its contents so the address is needed	*/
-	if(*path == NULL){
-		return(NULL);
-	}
+/**
+ * next_directory - Extracts the next directory from PATH
+ * @path: Pointer to the remaining PATH string
+ *
+ * Return: Pointer to the extracted directory, or NULL
+ */
+char *next_directory(char **path)
+{
+    char *start;
+    char *current;
 
-	start = *path;
-	current = start;
+    if (*path == NULL)
+        return (NULL);
 
-				/* Walk through it	*/
-	while(*current != '\0' && *current != ':'){
-		current++;
-	}
+    start = *path;
+    current = start;
 
-	if(*current == ':'){
-		*current = '\0';
-		*path = current + 1;
-	}
-	else {
-		*path = NULL;	
-		}
-	
-	return(start);
+    /* Find the next colon or the end of the PATH string. */
+    while (*current != '\0' && *current != ':')
+        current++;
+
+    if (*current == ':')
+    {
+        *current = '\0';
+        *path = current + 1;
+    }
+    else
+    {
+        *path = NULL;
+    }
+
+    return (start);
 }

@@ -1,54 +1,79 @@
+
 #include "main.h"
 #include <string.h>
-#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 
-/* finds if command exist as a file on the harddisk or not	*/
+/**
+ * find_path - Finds the executable path of a command
+ * @command: Command whose executable path is needed
+ *
+ * Return: Full executable path, or NULL if not found
+ */
+char *find_path(char *command)
+{
+    char *directory;
+    char *full_path;
+    char *path;
+    char *path_copy;
+    char *path_start;
 
-char *find_path(char *command){
-	char *directory;
-	char *full_path;
-	char *path;
-	char *path_copy;
+    if (command == NULL || *command == '\0')
+        return (NULL);
 
-			/* check if command already exist and is executable	*/
-	
-	if(strchr(command, '/') == 0){
-		if(access(command, X_OK) == 0){
-			return(strdup(command));
-		}
-	}
+    /* A command containing '/' already specifies its location. */
+    if (strchr(command, '/') != NULL)
+    {
+        if (access(command, X_OK) == 0)
+            return (strdup(command));
 
-			/* else tokenize	*/
+        return (NULL);
+    }
 
-	path = getenv("PATH");
-	if(path == NULL){
-		return(NULL);
-	}
+    path = getenv("PATH");
+    if (path == NULL)
+        return (NULL);
 
-	path_copy = strdup(path);	/* copying the path because we donot want to do  odification directly on the original path, on which was not even ours to begin with	*/
-	if(path_copy == NULL){
-		return(NULL);
-	}
+    /* Work on a copy because next_directory() modifies the string. */
+    path_copy = strdup(path);
+    if (path_copy == NULL)
+        return (NULL);
 
-	directory = next_directory(&path_copy);
+    path_start = path_copy;
+    directory = next_directory(&path_copy);
 
-	while(directory != NULL){
-		full_path = malloc(strlen(directory) + strlen(command) + 2);	/* 2 accounting for / and a null terminator	*/
-		if(full_path == NULL){
-			return(NULL);
-		}
-		
-		sprintf(full_path, "%s/%s", directory, command);
-		if(access(full_path, X_OK) == 0){
-			return(full_path);
-		}
-		free(full_path);
-		
-		directory = next_directory(&path_copy);
-	}
-	return(NULL);
+    while (directory != NULL)
+    {
+        /* An empty PATH entry represents the current directory. */
+        if (*directory == '\0')
+        {
+            full_path = strdup(command);
+        }
+        else
+        {
+            full_path = malloc(strlen(directory) + strlen(command) + 2);
+
+            if (full_path != NULL)
+                sprintf(full_path, "%s/%s", directory, command);
+        }
+
+        if (full_path == NULL)
+        {
+            free(path_start);
+            return (NULL);
+        }
+
+        if (access(full_path, X_OK) == 0)
+        {
+            free(path_start);
+            return (full_path);
+        }
+
+        free(full_path);
+        directory = next_directory(&path_copy);
+    }
+
+    free(path_start);
+    return (NULL);
 }
-
